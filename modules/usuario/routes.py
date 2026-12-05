@@ -1,10 +1,18 @@
 from typing import List
 from fastapi import APIRouter, Depends, File, UploadFile
 from sqlmodel import Session
+from fastapi import APIRouter, Depends, status
+from modules.usuario import service
 
 from database import get_session
-from modules.usuario.schemas import UsuarioCreate, UsuarioRead, UsuarioTotalGasto
+from modules.usuario.schemas import (
+    UsuarioCreate,
+    UsuarioLogin,
+    UsuarioRead,
+    UsuarioTotalGasto,
+)
 from modules.usuario.service import (
+    autenticar_usuario,
     buscar_usuario,
     criar_usuario,
     listar_resumo_gastos_usuarios,
@@ -14,6 +22,11 @@ from modules.usuario.service import (
 )
 
 router = APIRouter(prefix="/usuarios", tags=["Usuários"])
+
+
+@router.post("/login", response_model=UsuarioRead)
+def rota_login_usuario(dados: UsuarioLogin, session: Session = Depends(get_session)):
+    return autenticar_usuario(session, dados)
 
 
 @router.post("/", response_model=UsuarioRead, status_code=201)
@@ -50,3 +63,8 @@ async def rota_upload_foto(
     session: Session = Depends(get_session),
 ):
     return await salvar_foto_usuario(session, usuario_id, arquivo)
+
+
+@router.delete("/{usuario_id}", status_code=status.HTTP_204_NO_CONTENT)
+def excluir_usuario(usuario_id: int, session: Session = Depends(get_session)):
+    service.deletar_usuario(session, usuario_id)

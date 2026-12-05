@@ -1,15 +1,19 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Plus,
   Search,
+  Trash2,
   Upload,
   X,
   Users as UsersIcon,
   UserRound,
   Wallet,
 } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
 import {
   criarUsuario,
+  deletarUsuario,
   listarResumoGastosUsuarios,
   listarUsuarios,
   obterUrlFotoUsuario,
@@ -31,6 +35,9 @@ function formatarBRL(valor) {
 }
 
 function Users() {
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
+
   const [usuarios, setUsuarios] = useState([]);
   const [resumoGastos, setResumoGastos] = useState({});
   const [busca, setBusca] = useState("");
@@ -39,6 +46,7 @@ function Users() {
   const [modalAberto, setModalAberto] = useState(false);
   const [formulario, setFormulario] = useState(formularioInicial);
   const [salvando, setSalvando] = useState(false);
+  const [excluindoId, setExcluindoId] = useState(null);
 
   async function carregarDados() {
     setCarregando(true);
@@ -157,6 +165,35 @@ function Users() {
     }
   }
 
+  async function handleDeletarUsuario(usuario) {
+    const confirmou = window.confirm(
+      `Tem certeza que deseja excluir o usuário "${usuario.nome}"?`
+    );
+    if (!confirmou) return;
+
+    setErro("");
+    setExcluindoId(usuario.id);
+    try {
+      await deletarUsuario(usuario.id);
+
+      if (user?.id === usuario.id) {
+        logout();
+        navigate("/login", { replace: true });
+        return;
+      }
+
+      await carregarDados();
+    } catch (err) {
+      setErro(
+        err?.response?.data?.detail ||
+          err?.message ||
+          "Erro ao excluir usuário."
+      );
+    } finally {
+      setExcluindoId(null);
+    }
+  }
+
   return (
     <div className="users-page">
       {erro && <div className="currency-error">{erro}</div>}
@@ -217,7 +254,7 @@ function Users() {
                 <th>Usuário</th>
                 <th>E-mail</th>
                 <th>Total gasto</th>
-                <th>Foto</th>
+                <th>Ações</th>
               </tr>
             </thead>
 
@@ -232,6 +269,7 @@ function Users() {
                 usuariosFiltrados.map((usuario) => {
                   const fotoUrl = obterUrlFotoUsuario(usuario.foto_url);
                   const gasto = resumoGastos[usuario.id] ?? 0;
+                  const estaExcluindo = excluindoId === usuario.id;
 
                   return (
                     <tr key={usuario.id}>
@@ -266,19 +304,38 @@ function Users() {
                       </td>
 
                       <td>
-                        <label
-                          className="user-action-button"
-                          title="Enviar ou trocar foto"
-                          style={{ display: "inline-flex", cursor: "pointer" }}
-                        >
-                          <Upload size={17} />
-                          <input
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp"
-                            hidden
-                            onChange={(e) => handleTrocarFotoLinha(usuario.id, e)}
-                          />
-                        </label>
+                        <div style={{ display: "inline-flex", gap: "8px" }}>
+                          <label
+                            className="user-action-button"
+                            title="Enviar ou trocar foto"
+                            style={{ display: "inline-flex", cursor: "pointer" }}
+                          >
+                            <Upload size={17} />
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              hidden
+                              onChange={(e) =>
+                                handleTrocarFotoLinha(usuario.id, e)
+                              }
+                            />
+                          </label>
+
+                          <button
+                            type="button"
+                            className="user-action-button"
+                            title="Excluir usuário"
+                            aria-label={`Excluir usuário ${usuario.nome}`}
+                            disabled={estaExcluindo}
+                            onClick={() => handleDeletarUsuario(usuario)}
+                            style={{
+                              display: "inline-flex",
+                              cursor: estaExcluindo ? "not-allowed" : "pointer",
+                            }}
+                          >
+                            <Trash2 size={17} />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

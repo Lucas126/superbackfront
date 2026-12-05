@@ -2,6 +2,13 @@ from typing import Optional
 from pydantic import BaseModel, field_validator
 
 
+def _normalizar_email(valor: str) -> str:
+    email_limpo = valor.strip().lower()
+    if "@" not in email_limpo or "." not in email_limpo.split("@")[-1]:
+        raise ValueError("Informe um e-mail válido")
+    return email_limpo
+
+
 class UsuarioCreate(BaseModel):
     nome: str
     email: str
@@ -19,10 +26,7 @@ class UsuarioCreate(BaseModel):
     @field_validator("email")
     @classmethod
     def normalizar_email(cls, valor: str) -> str:
-        email_limpo = valor.strip().lower()
-        if "@" not in email_limpo or "." not in email_limpo.split("@")[-1]:
-            raise ValueError("Informe um e-mail válido")
-        return email_limpo
+        return _normalizar_email(valor)
 
     @field_validator("senha")
     @classmethod
@@ -30,6 +34,16 @@ class UsuarioCreate(BaseModel):
         if len(valor) < 4:
             raise ValueError("A senha deve ter pelo menos 4 caracteres")
         return valor
+
+
+class UsuarioLogin(BaseModel):
+    email: str
+    senha: str
+
+    @field_validator("email")
+    @classmethod
+    def normalizar_email(cls, valor: str) -> str:
+        return _normalizar_email(valor)
 
 
 class UsuarioRead(BaseModel):
